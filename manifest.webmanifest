@@ -1,0 +1,10 @@
+{
+  "name": "ONDA · Asistencia Sónica",
+  "short_name": "ONDA",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f4",
+  "theme_color": "#142832",
+  "lang": "es"
+}

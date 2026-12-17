@@ -1,135 +1,219 @@
 <!doctype html>
-<html lang="es"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Asistencia acústica</title>
-<style>
-body{font-family:system-ui,sans-serif;margin:auto;padding:12px;max-width:520px;background:#111;color:#eee}
-label,select,input,button,textarea{font-size:16px;margin:4px 0;width:100%;box-sizing:border-box}
-input[type=checkbox]{width:auto}
-button{padding:12px;border:0;border-radius:8px;background:#3b82f6;color:#fff}
-button.s{padding:6px;font-size:14px;background:#444;width:auto;margin-right:4px}
-canvas{width:100%;height:90px;background:#000;border-radius:6px}
-#grid{display:grid;grid-template-columns:repeat(16,1fr);gap:2px}
-#grid div{aspect-ratio:1;background:#333;border-radius:2px;font-size:8px;text-align:center}
-#grid div.on{background:#22c55e;color:#000}
-#card{font-size:22px;text-align:center;padding:24px;border-radius:12px;background:#222;margin:8px 0}
-.hide{display:none} .row{padding:6px 0;border-bottom:1px solid #333;font-size:14px}
-details{margin:8px 0} summary{cursor:pointer}
-</style></head><body>
-<h3>Asistencia acústica</h3>
-<section style="background:#21352a;padding:16px;border:1px solid #75a543;border-radius:12px;margin:12px 0">
-  <strong>Nuevo piloto: prueba entre celulares</strong>
-  <p style="font-size:14px;line-height:1.5">Llamada por turnos, respuesta y confirmación del anfitrión. Funciona sin internet después de preparar la copia local. Este piloto guarda los resultados en el celular y todavía no sincroniza con Google Sheets.</p>
-  <a href="./piloto/" style="display:block;padding:14px;background:#bfed68;color:#152832;border-radius:8px;text-align:center;text-decoration:none;font-weight:bold">Abrir piloto de asistencia sónica →</a>
-</section>
-<label>Rol <select id="role"><option value="participant">Participante</option><option value="host">Anfitrión</option></select></label>
-<label>Banda <select id="band"><option value="ultra">Ultrasónico (17.2 kHz)</option><option value="casi">Casi inaudible (15 kHz)</option><option value="audible">Debug audible (3 kHz)</option></select></label>
-<label>Clave de clase (igual en todos) <input id="key"></label>
-<label id="idbox">Mi ID (1-64) <input id="id" type="number" min="1" max="64"></label>
-<label>Umbral sobre ruido: <b id="mv">12</b> dB <input id="margin" type="range" min="3" max="30" value="12"></label>
-<button id="go">Activar micrófono y escuchar</button>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142832">
+  <meta name="description" content="Asistencia escolar sin internet por onda acústica cooperativa con corrección de errores Reed-Solomon y sincronización a Google Sheets.">
+  <title>ONDA · Asistencia Sónica</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23142832'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' dominant-baseline='central' font-size='38' fill='%23bfed68'%3E%E2%89%8B%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="./">
+      <span class="brand-icon">≋</span>
+      <span>ONDA <small>ASISTENCIA SÓNICA</small></span>
+    </a>
+    <div class="header-meta">
+      <span id="network" class="network">En línea</span>
+      <span class="badge">v2 · MESH</span>
+    </div>
+  </header>
 
-<div id="pbox"><div id="card">⏳ Esperando onda...</div><div id="me"></div></div>
+  <main>
+    <section class="intro">
+      <p class="eyebrow">PROPAGACIÓN EN CADENA SIN INTERNET</p>
+      <h1>Una ola.<br>Toda el aula.</h1>
+      <p class="intro-copy">
+        El docente emite una onda inicial. Cada celular cercano la capta, suma su ID y la retransmite
+        con escucha previa anti-colisiones hasta recorrer toda el aula y devolver la confirmación real del anfitrión.
+      </p>
+      <div class="chips">
+        <span>Chirp + 16-FSK alternado</span>
+        <span>Reed-Solomon + CRC-16</span>
+        <span>Rebote en cadena</span>
+        <span>Google Sheets &amp; CSV</span>
+      </div>
+    </section>
 
-<div id="hbox" class="hide">
-  <button id="new">Iniciar toma de asistencia</button>
-  <button id="re">🔊 Re-emitir onda actual</button>
-  <label><input type="checkbox" id="auto"> Auto re-emitir cada 5s</label>
-  <p id="status"></p>
-  <details open><summary>Historial de sesiones</summary><div id="hist"></div></details>
-  <details><summary>Padrón y Google Sheets</summary>
-    <label>URL del Apps Script (/exec) <input id="url" placeholder="https://script.google.com/macros/s/.../exec"></label>
-    <button id="pull">⬇️ Descargar padrón desde la hoja</button>
-    <label>Pegar padrón (Nombre,Codigo por línea; ID = nº de línea)<textarea id="rt" rows="5"></textarea></label>
-    <button id="imp">Importar texto</button>
-    <button id="test" style="margin-top:4px">Cargar 20 alumnos de prueba</button>
-    <p id="msg"></p>
-  </details>
-  <div id="list"></div>
-</div>
-<canvas id="cv" width="440" height="90"></canvas>
-<div id="grid"></div>
+    <section class="workspace">
+      <div class="tabs" role="tablist" aria-label="Rol del dispositivo">
+        <button id="participantTab" type="button" role="tab" aria-selected="true">Soy participante</button>
+        <button id="hostTab" type="button" role="tab" aria-selected="false">Soy anfitrión</button>
+      </div>
 
-<script type="module">
-import { AudioEngine, BANDS, NCH } from './audio-engine.js';
-import { Protocol } from './protocol.js';
-import * as DB from './db.js';
-const $ = id => document.getElementById(id);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+      <div class="panel">
+        <div class="panel-heading">
+          <span class="step">01</span>
+          <div>
+            <h2 id="roleTitle">Prepara tu celular</h2>
+            <p id="roleHint">Usa la misma clave de clase y un ID único entre 1 y 64.</p>
+          </div>
+        </div>
 
-// ---- ajustes persistentes ----
-const S = Object.assign({ role: 'participant', id: 1, band: 'ultra', key: 'clase1', url: '', auto: false }, JSON.parse(localStorage.cfg || '{}'));
-const persist = () => localStorage.cfg = JSON.stringify(S);
-for (const k of ['role', 'id', 'band', 'key', 'url']) {
-  $(k).value = S[k];
-  $(k).addEventListener('input', () => { S[k] = k === 'id' ? +$(k).value : $(k).value; persist(); apply(); });
-}
-$('auto').checked = S.auto;
-$('auto').onchange = () => { S.auto = $('auto').checked; persist(); };
+        <label>
+          Clave de clase <span>(misma en docente y alumnos)</span>
+          <input id="key" maxlength="40" placeholder="clase1">
+        </label>
 
-const eng = new AudioEngine(); let lastOn = [], roster = [], cur = null, lastKey = '';
-const proto = new Protocol(eng, on => { if (on) lastOn = on; else { draw(); autosave(); } });
-function apply() {
-  const h = S.role === 'host';
-  proto.role = S.role; proto.id = h ? 0 : S.id; proto.key = S.key; eng.base = BANDS[S.band];
-  $('idbox').classList.toggle('hide', h); $('pbox').classList.toggle('hide', h); $('hbox').classList.toggle('hide', !h);
-}
-$('margin').oninput = e => { eng.marginDb = +e.target.value; $('mv').textContent = e.target.value; };
-const grid = $('grid');
-for (let i = 0; i < 64; i++) { const d = document.createElement('div'); d.textContent = i + 1; grid.append(d); }
-const nameOf = id => (roster.find(p => p.id === id) || {}).nombre || '';
+        <div id="participantFields" class="fields-participant">
+          <label>
+            Tu nombre <span>(local)</span>
+            <input id="name" maxlength="60" placeholder="Ej. Roswin" autocomplete="given-name">
+          </label>
+          <label>
+            Tu ID <span>(1–64)</span>
+            <input id="myId" type="number" min="1" max="64" value="1" inputmode="numeric">
+          </label>
+        </div>
 
-function draw() {
-  const ids = proto.presentIds();
-  [...grid.children].forEach((d, i) => d.classList.toggle('on', ids.includes(i + 1)));
-  $('status').textContent = `nonce ${proto.nonce ?? '-'} · presentes: ${ids.length}/${roster.length || '?'} · ${proto.mode}`;
-  $('list').innerHTML = roster.map(p => `<div style="color:${ids.includes(p.id) ? '#22c55e' : '#888'}">${p.id}. ${p.nombre} ${ids.includes(p.id) ? '✔' : ''}</div>`).join('');
-  if (S.role === 'participant') {
-    $('me').textContent = nameOf(S.id) ? `👤 ${nameOf(S.id)} (ID ${S.id})` : `ID ${S.id}`;
-    $('card').textContent = proto.nonce === null ? '⏳ Esperando onda...'
-      : proto.isMyIdConfirmed() && proto.sentOwn && proto.mode !== 'emit' ? '✅ ¡Asistencia confirmada en la onda!'
-      : '📡 Propagando onda...';
-  }
-}
-function autosave() {
-  if (S.role !== 'host' || !cur || proto.nonce !== cur.nonce) return;
-  const ids = proto.presentIds(), k = ids.join(',');
-  if (k === lastKey) return;
-  lastKey = k; cur.presentIds = ids; cur.sincronizado = false;
-  DB.saveSession(cur).then(renderHist);
-}
-async function renderHist() {
-  const all = await DB.listSessions();
-  $('hist').innerHTML = all.map(s => `<div class="row">${new Date(s.fecha).toLocaleString()} · ${s.presentIds.length}/${s.totalRoster} ${s.sincronizado ? '☁️' : ''}<br>
-   <button class="s" data-a="csv" data-id="${s.id}">📥 Descargar CSV</button><button class="s" data-a="sync" data-id="${s.id}">📊 Enviar a Google Sheets</button></div>`).join('') || 'Sin sesiones';
-}
-const msg = t => $('msg').textContent = t;
-$('hist').onclick = async e => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.a === 'csv') return DB.exportSessionCSV(b.dataset.id);
-  if (!S.url) return alert('Pegá primero la URL del Apps Script');
-  try { const n = await DB.syncToGoogleSheets(b.dataset.id, S.url); alert(`Enviado: ${n} filas`); renderHist(); }
-  catch (err) { alert('Sin conexión o error: ' + err.message); }
-};
-$('pull').onclick = async () => { try { msg(`Padrón: ${await DB.fetchRosterFromScript(S.url)} alumnos`); roster = await DB.getRoster(); draw(); } catch (e) { msg('Error: ' + e.message); } };
-$('imp').onclick = async () => { msg(`Importados ${await DB.importRosterText($('rt').value)}`); roster = await DB.getRoster(); draw(); };
-$('test').onclick = async () => { await DB.loadTestRoster(); msg('20 alumnos de prueba cargados'); roster = await DB.getRoster(); draw(); };
-$('go').onclick = async () => { apply(); await eng.init(); proto.start(); $('go').textContent = 'Escuchando…'; $('go').disabled = true; };
-$('new').onclick = async () => {
-  if (S.role !== 'host') return;
-  apply(); proto.newSession(); lastKey = '';
-  cur = { id: new Date().toISOString(), fecha: new Date().toISOString(), clave: S.key, nonce: proto.nonce, presentIds: [], totalRoster: roster.length, sincronizado: false };
-  await DB.saveSession(cur); renderHist();
-};
-$('re').onclick = () => proto.rebroadcast();
-setInterval(() => { if (S.auto && S.role === 'host') proto.rebroadcast(); }, 5000);
+        <div class="signal">
+          <div class="signal-top">
+            <span id="signalLabel">MICRÓFONO INACTIVO</span>
+            <span id="snr">— dB</span>
+          </div>
+          <div id="bars" class="bars" aria-hidden="true"></div>
+          <p id="state" class="signal-state" aria-live="polite">Todo listo para comenzar</p>
+          <p id="detail" class="signal-detail">Activa el micrófono y acepta el permiso del navegador.</p>
+          <div class="signal-metrics">
+            <span id="mSession">Sesión: —</span>
+            <span id="mTx">TX: 0</span>
+            <span id="mRx">RX: 0</span>
+            <span id="mSup">Supr: 0</span>
+            <span id="mRs">RS: 0B</span>
+          </div>
+        </div>
 
-const cv = $('cv'), g = cv.getContext('2d');
-(function loop() {
-  g.clearRect(0, 0, 440, 90); const w = 440 / NCH;
-  lastOn.forEach((o, i) => { g.fillStyle = o ? '#22c55e' : '#333'; g.fillRect(i * w + 1, o ? 10 : 70, w - 2, o ? 80 : 20); });
-  requestAnimationFrame(loop);
-})();
-setInterval(draw, 500);
-apply(); DB.getRoster().then(r => { roster = r; draw(); }); renderHist();
-</script></body></html>
+        <button id="activate" type="button" class="primary">
+          <span>Activar micrófono y escuchar</span>
+          <span>↗</span>
+        </button>
+
+        <div id="participantActions" class="actions" hidden>
+          <button id="pRebroadcast" type="button" class="secondary" disabled>Reenviar mi presencia</button>
+        </div>
+
+        <div id="hostActions" hidden>
+          <button id="startSession" type="button" class="primary" disabled>
+            <span>Iniciar nueva toma</span>
+            <span>→</span>
+          </button>
+          <div class="actions">
+            <button id="rebroadcast" type="button" class="secondary" disabled>Re-emitir ola</button>
+            <button id="finishSession" type="button" class="secondary" disabled>Finalizar toma</button>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="autoRe">
+            Auto re-emitir rezagados cada 12 s
+          </label>
+        </div>
+
+        <button id="stop" type="button" class="textbutton" hidden>Detener micrófono</button>
+
+        <div id="bandWarning" class="warning-box" role="status"></div>
+        <p id="error" class="error-box" role="alert"></p>
+        <p id="offline" class="offline-note">Preparando acceso sin conexión…</p>
+      </div>
+
+      <div id="results" class="panel" hidden>
+        <div class="section-title">
+          <h2>Recepción en tiempo real</h2>
+          <span id="count" class="badge">0 / 0</span>
+        </div>
+        <div class="legend">
+          <span><i style="background:#edf1ee;border:1px solid #d0d7d2"></i>Pendiente</span>
+          <span><i style="background:#f59e0b"></i>En ola</span>
+          <span><i style="background:#22c55e"></i>Confirmado por anfitrión</span>
+        </div>
+        <div id="grid" class="grid" aria-label="Mapa de 64 IDs"></div>
+        <div id="rosterList" class="roster-list"></div>
+      </div>
+
+      <div id="hostData" class="panel" hidden>
+        <div class="section-title">
+          <h2>Historial de sesiones</h2>
+        </div>
+        <div id="hist"></div>
+      </div>
+
+      <details id="sheetsPanel" class="panel settings" hidden>
+        <summary>Padrón y Google Sheets <span>＋</span></summary>
+        <div class="settings-body">
+          <label>
+            URL del Apps Script (/exec)
+            <input id="url" placeholder="https://script.google.com/macros/s/.../exec">
+          </label>
+          <div class="actions">
+            <button id="pull" type="button" class="secondary">Descargar padrón desde Sheets</button>
+            <button id="loadTest" type="button" class="secondary">Cargar 20 alumnos de prueba</button>
+          </div>
+          <label style="margin-top:14px">
+            Pegar padrón <span>(Nombre,Codigo por línea o ID,Nombre,Codigo)</span>
+            <textarea id="rosterText" rows="4" placeholder="Ana Pérez,A101&#10;Luis Gómez,A102"></textarea>
+          </label>
+          <button id="importRoster" type="button" class="secondary">Importar texto al padrón</button>
+          <p id="rosterMsg" class="help" style="margin-top:10px;margin-bottom:0"></p>
+        </div>
+      </details>
+
+      <details class="panel settings">
+        <summary>Banda, alcance y diagnóstico <span>＋</span></summary>
+        <div class="settings-body">
+          <label>
+            Banda acústica <span>(todos deben usar la misma)</span>
+            <select id="band">
+              <option value="aula">Aula · Largo alcance (3.4–5.4 kHz)</option>
+              <option value="discreta">Discreta · Casi inaudible (13.2–15.2 kHz)</option>
+              <option value="ultra">Ultrasónica · Experimental (16.4–18.4 kHz)</option>
+            </select>
+          </label>
+          <label>
+            Sensibilidad detector de preámbulo: <b id="ratioLabel">5.5</b>
+            <input id="ratio" type="range" min="4.0" max="9.0" step="0.5" value="5.5">
+          </label>
+          <p class="help">
+            La banda <b>Aula</b> logra el máximo alcance (3–8+ m por salto) en prácticamente cualquier celular.
+            La banda <b>Discreta</b> reduce la audibilidad y se apoya en el rebote entre celulares cercanos.
+            Evita auriculares Bluetooth durante la toma.
+          </p>
+          <div class="actions">
+            <button id="probe" type="button" class="secondary" disabled>Emitir prueba de alcance</button>
+            <button id="diagnostic" type="button" class="secondary">Descargar diagnóstico JSON</button>
+          </div>
+          <pre id="log" aria-label="Registro de eventos">Aún no hay eventos.</pre>
+        </div>
+      </details>
+    </section>
+
+    <section class="guide">
+      <p class="eyebrow">CÓMO FUNCIONA LA OLA SÓNICA</p>
+      <div class="guide-grid">
+        <article>
+          <span>01</span>
+          <h3>Abre y prepara</h3>
+          <p>Carga la aplicación una vez con internet para dejarla lista sin conexión. Pon la misma clave y banda en toda el aula.</p>
+        </article>
+        <article>
+          <span>02</span>
+          <h3>Propaga en cadena</h3>
+          <p>El docente inicia la toma. Los celulares al alcance suman su ID y retransmiten esperando su turno para evitar colisiones.</p>
+        </article>
+        <article>
+          <span>03</span>
+          <h3>Confirma y sincroniza</h3>
+          <p>Cuando los IDs regresan al docente, éste emite el acuse en la misma ola. Al terminar puedes descargar CSV o enviar a Google Sheets.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>ONDA · ASISTENCIA SÓNICA</span>
+    <span>Procesamiento local · Sin envío de grabaciones</span>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

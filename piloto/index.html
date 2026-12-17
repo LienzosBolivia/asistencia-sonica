@@ -1,13 +1,36 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101e27"><title>Asistencia sónica · Piloto</title><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css"></head><body>
-<header><a class="brand" href="./"><span class="brand-icon">≋</span> ONDA <small>LAB</small></a><a href="../" style="color:inherit;font-size:12px">Aplicación con Google Sheets ↗</a><span class="badge">PILOTO 01</span></header>
-<main><section class="intro"><p class="eyebrow">ASISTENCIA SIN INTERNET</p><h1>Una señal.<br>Una presencia.</h1><p>Probemos la conexión entre tus celulares.<br>El anfitrión llama, cada participante responde.</p><div class="chips"><span>↔ Turnos individuales</span><span>✓ Confirmación de recepción</span></div></section>
-<section class="workspace"><div class="tabs" role="tablist" aria-label="Rol del dispositivo"><button id="participantTab" role="tab" aria-selected="true">Soy participante</button><button id="hostTab" role="tab" aria-selected="false">Soy anfitrión</button></div>
-<div class="panel"><div class="panel-heading"><span class="step">01</span><div><h2 id="roleTitle">Prepara tu celular</h2><p id="roleHint">Usa un ID diferente en cada dispositivo.</p></div><span id="network" class="network">Local</span></div>
-<div id="participantFields" class="fields"><label>Tu nombre<input id="name" maxlength="60" placeholder="Ej. Roswin" autocomplete="given-name"></label><label>Tu ID <span>1–64</span><input id="myId" type="number" min="1" max="64" value="1" inputmode="numeric"></label></div>
-<div id="hostFields" hidden><label>IDs que vas a probar<input id="ids" value="1, 2" placeholder="1, 2, 3" inputmode="numeric"></label><p class="help">Para empezar: un anfitrión y uno o dos participantes.</p></div>
-<div class="signal"><div class="signal-top"><span id="signalLabel">MICRÓFONO INACTIVO</span><span id="snr">— dB</span></div><div id="bars" class="bars" aria-hidden="true"></div><p id="state" aria-live="polite">Todo listo para comenzar</p><p id="detail">Activa el audio y acepta el permiso del micrófono.</p></div>
-<button id="activate" class="primary">Activar audio <span>↗</span></button><div id="hostActions" hidden><button id="start" class="primary" disabled>Iniciar prueba de asistencia <span>→</span></button><button id="cancel" class="secondary" hidden>Finalizar toma</button></div><button id="stop" class="textbutton" hidden>Detener micrófono</button>
-<p id="offline" class="offline">Preparando acceso sin conexión…</p><p id="error" role="alert"></p></div>
-<div class="panel results" id="results" hidden><div class="section-title"><h2>Recepciones del anfitrión</h2><span id="count" class="badge">0</span></div><div id="resultRows"></div><div class="actions"><button id="csv" class="secondary">Descargar CSV</button><button id="retry" class="secondary">Repetir pendientes</button></div><p class="help">“Recibido” indica respuesta válida en este anfitrión. El participante confirma cuando escucha el acuse.</p></div>
-<details class="panel settings"><summary>Ajustes y diagnóstico <span>＋</span></summary><div class="settings-body"><label>Banda de prueba<select id="band"><option value="17200">17,2–18,25 kHz · casi imperceptible</option><option value="15000">15–16,05 kHz · alternativa</option><option value="3000">3–4,05 kHz · diagnóstico audible</option></select></label><label>Umbral de detección: <b id="thresholdLabel">12 dB</b><input id="threshold" type="range" min="6" max="30" value="12"></label><p class="help">Todos los celulares deben usar la misma banda. Sube el volumen multimedia, evita auriculares y mantén esta pantalla abierta.</p><button id="diagnostic" class="secondary">Descargar diagnóstico</button><pre id="log" aria-label="Registro de diagnóstico">Aún no hay eventos.</pre></div></details>
-</section><section class="guide"><p class="eyebrow">PRIMERA PRUEBA · 2 CELULARES</p><div class="guide-grid"><article><span>1</span><h3>Abre en ambos</h3><p>Carga esta página con internet. Espera a que indique que está lista para uso sin conexión.</p></article><article><span>2</span><h3>Asigna los roles</h3><p>Un anfitrión y un participante con ID 1. Activa el audio en los dos y colócalos a un metro.</p></article><article><span>3</span><h3>Inicia y comprueba</h3><p>En el anfitrión escribe 1 e inicia. Comprueba “Recibido” y “Confirmado” en cada pantalla. Repite sin internet.</p></article></div><div class="note"><strong>Un laboratorio, paso a paso.</strong> Este piloto prueba comunicación directa por turnos. El perfil se guarda solo en este celular; el registro en Google Sheets y la retransmisión entre participantes se incorporarán después. No verifica identidad ni evita suplantaciones.</div></section></main><footer>ONDA LAB <span>Audio local · Sin envío de grabaciones</span></footer><script type="module" src="./app.js"></script></body></html>
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ONDA · Redirigiendo a la aplicación unificada</title>
+  <meta http-equiv="refresh" content="1;url=../">
+  <style>
+    body{font-family:system-ui,sans-serif;background:#f4f6f4;color:#152832;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center}
+    .card{background:#fff;border:1px solid #dce2de;border-radius:16px;padding:28px;max-width:420px}
+    a{display:inline-block;margin-top:14px;background:#bfed68;color:#1a331f;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:9px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Piloto unificado en ONDA</h2>
+    <p>El piloto acústico y la aplicación completa ahora están unificados en la página principal.</p>
+    <a href="../">Ir a ONDA · Asistencia Sónica →</a>
+  </div>
+  <script>
+    (async () => {
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.filter(k => k.startsWith('onda-pilot-')).map(k => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.filter(r => r.scope.includes('/piloto/')).map(r => r.unregister()));
+        }
+      } catch {}
+      location.replace('../');
+    })();
+  </script>
+</body>
+</html>

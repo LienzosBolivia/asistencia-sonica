@@ -1,20 +1,41 @@
-# Asistencia acústica · inventario-santa-cruz
+# ONDA · Asistencia Sónica
 
-## Probar el piloto
+Sistema de toma de asistencia escolar **sin internet** mediante ondas acústicas cooperativas (*mesh* epidémico por audio) con sincronización posterior a **Google Sheets** y exportación **CSV**.
 
-- Aplicación existente: https://lienzosbolivia.github.io/inventario-santa-cruz/
-- Piloto entre celulares: https://lienzosbolivia.github.io/inventario-santa-cruz/piloto/
+## Cómo funciona
 
-El botón de la página principal abre el piloto. Todo el código del piloto está en `piloto/`; no requiere ChatGPT, paquetes, compilación ni servicios externos para la comunicación acústica.
+1. **Capa física de largo alcance (`dsp.js`, `audio-worklet.js`, `audio-engine.js`)**
+   - Captura PCM continua por `AudioWorkletNode` (con *fallback* a `ScriptProcessorNode`) desactivando `echoCancellation`, `noiseSuppression` y `autoGainControl`.
+   - **Preámbulo Chirp** de 160 ms detectado mediante filtro adaptado analítico (*Overlap-Save* FFT I/Q) con bloqueo al camino directo para resistir reverberación de aula.
+   - **Modulación 16-FSK con alternancia de sub-bandas** (pares/impares a 62.5 Hz) y demodulación **Goertzel con ventana Hann** + blanqueamiento espectral por portadora y reintento multi-offset temporal (`0, ±4, ±8 ms`).
+   - **3 bandas seleccionables**:
+     - `aula` (**3.4–5.4 kHz**, predeterminada): máximo alcance real en aulas (3–8+ m por salto) en cualquier celular.
+     - `discreta` (**13.2–15.2 kHz**): menos audible en entornos silenciosos; cubre el aula saltando entre celulares cercanos.
+     - `ultra` (**16.4–18.4 kHz**): experimental según hardware de parlante/micrófono.
 
-En dos celulares: abrir el piloto con internet, esperar «Archivos listos para uso sin conexión», elegir un anfitrión y un participante con ID 1, usar la misma banda, activar audio en ambos e iniciar la prueba desde el anfitrión con la lista `1`. Empezar a un metro, volumen multimedia adecuado, sin auriculares y con las pantallas abiertas. Comprobar «Recibido» en anfitrión y «Asistencia confirmada» en participante. Repetir con datos y Wi-Fi apagados. Se pueden descargar CSV y diagnóstico JSON.
+2. **Códec robusto (`codec.js`)**
+   - Trama compacta de **20 bytes (40 símbolos de 4 bits, 1.39 s en aire)** para hasta **64 alumnos**.
+   - Incluye `sessionId` (16 bits), `keyHash` (aislamiento de aulas cercanas), distancia en saltos `hop` (3 bits), bandera `isAck` (1 bit), máscara de 64 bits (`mask`), **CRC-16/CCITT-FALSE** y **Reed-Solomon `RS(20, 14)`** sobre `GF(256)` con decodificación de errores (hasta 3 bytes) y borrados por confianza (hasta 6 bytes).
 
-## Google Sheets / Apps Script
+3. **Protocolo epidémico cooperativo (`protocol.js`)**
+   - **TDMA sincronizado de 3 fases por saltos (`hop % 3`)**: separa temporalmente las respuestas de saltos adyacentes para evitar colisiones de terminales ocultos entre el anfitrión y filas alejadas.
+   - **Q-algorithm adaptativo + CSMA + Trickle**: cada celular detecta actividad y colisiones en su ranura, regula su probabilidad de envío, cede prioridad a compañeros aún no escuchados y suprime retransmisiones redundantes.
+   - **Rebote bidireccional con confirmación real**: la ola capta IDs (`isAck = 0`) hacia adelante y hacia el anfitrión; únicamente el anfitrión emite `isAck = 1` para confirmar a los presentes, silenciando el aula al converger.
 
-`Apps script.gs` y `db.js` se conservan sin cambios. La aplicación original en la raíz sigue usando el mismo contrato de padrón y envío de sesiones. No es necesario pegar código nuevo ni volver a implementar Apps Script por este piloto. No se verificó el despliegue real de Google porque su URL y permisos no se proporcionaron.
+4. **Persistencia y Google Sheets (`db.js`, `Apps script.gs`)**
+   - Almacena padrón y sesiones localmente en `IndexedDB`.
+   - Mantiene compatibilidad exacta con `Apps script.gs` y exportación a CSV.
+   - `sw.js` cachea todos los archivos en la raíz para operar 100 % offline; `piloto/` redirige automáticamente a la versión unificada limpiando cachés antiguas.
 
-El piloto es independiente: guarda perfil y sesiones en el navegador y exporta CSV/JSON. Aún no registra usuarios en Google Sheets ni sincroniza sesiones. Tampoco retransmite IDs por celulares intermedios. Su objetivo es medir la comunicación directa POLL → REPLY → ACK sin internet. CRC detecta errores, no autentica identidades.
+## Pruebas automatizadas
 
-## Verificación
+Requiere Node.js 22+:
 
-Ejecutar `node --test tests/*.test.mjs`. Más detalles del protocolo y límites en `piloto/README.md`. El service worker del piloto tiene alcance `piloto/`. El de la aplicación original conserva únicamente sus propias cachés y se actualizó para mostrar el nuevo acceso sin eliminar las del piloto.
+```bash
+node --test tests/*.test.mjs
+```
+
+Las pruebas verifican:
+- `tests/codec.test.mjs`: CRC-16, round-trip, corrección de 1–3 bytes erróneos, hasta 6 borrados, errores + borrados y rechazo de tramas irrecuperables.
+- `tests/dsp.test.mjs`: modulación/demodulación PCM en las 3 bandas, tasas `48/44.1/16 kHz`, ruido AWGN hasta `-2 dB` SNR, reverberación multi-trayecto, inclinación espectral `-12 dB`, ráfaga impulsiva mid-frame y cero falsos positivos.
+- `tests/protocol.test.mjs`: simulador de aula con trama real `1.39 s`, colisiones y radio limitado (2 nodos, cadena lineal de 5 nodos / 4 saltos, aula de 25 alumnos en 5×5 filas con IDs continuos y dispersos, aislamiento por clave y confirmación estricta por `isAck`).
