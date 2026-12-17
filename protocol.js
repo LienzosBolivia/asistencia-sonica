@@ -4,9 +4,9 @@
 import { encodeFrame, hashKey, idBit, maskToIds } from './codec.js';
 import { FRAME_SEC } from './dsp.js';
 
-export const FRAME_MS = Math.round(FRAME_SEC * 1000); // 1390 ms
+export const FRAME_MS = Math.round(FRAME_SEC * 1000); // 1690 ms
 export const MINI_STEP = 110; // > 95 ms de detección CSMA por bloque FFT
-export const SLOT_PERIOD = 2020; // 1390 ms trama + 4*110 ms mini-ranuras + 190 ms guarda
+export const SLOT_PERIOD = 2320; // 1690 ms trama + 4*110 ms mini-ranuras + 190 ms guarda
 
 export class WaveProtocol {
   constructor(engine, opts = {}) {

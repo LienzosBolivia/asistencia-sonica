@@ -1,4 +1,4 @@
-const CACHE = 'asistencia-v3';
+const CACHE = 'asistencia-v4';
 const FILES = [
   './',
   './index.html',

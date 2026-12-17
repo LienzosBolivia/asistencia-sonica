@@ -23,7 +23,7 @@ function gaussianNoise(rand) {
 function runThroughDemod(samples, sampleRate, bandId, opts = {}) {
   const frames = [];
   const demod = new AcousticDemodulator(sampleRate, bandId, {
-    chirpRatio: opts.chirpRatio ?? 5.5,
+    chirpRatio: opts.chirpRatio ?? 5.0,
     onFrame: (pkt, meta) => frames.push({ pkt, meta }),
   });
 
@@ -31,7 +31,7 @@ function runThroughDemod(samples, sampleRate, bandId, opts = {}) {
   for (let i = 0; i < samples.length; i += chunkSize) {
     demod.pushSamples(samples.subarray(i, Math.min(samples.length, i + chunkSize)));
   }
-  demod.pushSamples(new Float32Array(Math.round(0.35 * sampleRate)));
+  demod.pushSamples(new Float32Array(Math.round(0.4 * sampleRate)));
   return frames;
 }
 
@@ -45,21 +45,21 @@ function makeTestPacket(seed = 1) {
   };
 }
 
-test('duración de trama compacta es ~1.39 s y round-trip limpio en 3 bandas y 3 sample rates', () => {
-  assert.ok(Math.abs(FRAME_SEC - 1.39) < 0.001);
+test('duración de trama es ~1.69 s y round-trip limpio en bandas silenciosa, ultra y suave', () => {
+  assert.ok(Math.abs(FRAME_SEC - 1.69) < 0.001);
   const cases = [
-    ['aula', 48000, 0.137],
-    ['discreta', 48000, 0.081],
+    ['silenciosa', 48000, 0.137],
     ['ultra', 48000, 0.215],
-    ['aula', 44100, 0.0],
-    ['discreta', 44100, 0.302],
-    ['aula', 16000, 0.095],
+    ['suave', 48000, 0.081],
+    ['silenciosa', 44100, 0.0],
+    ['ultra', 44100, 0.302],
+    ['suave', 16000, 0.095],
   ];
 
   for (const [bandId, fs, leadSec] of cases) {
     const pkt = makeTestPacket(3);
     const syms = encodeFrame(pkt);
-    const frame = synthesizeFrame(syms, fs, BANDS[bandId], 0.85);
+    const frame = synthesizeFrame(syms, fs, BANDS[bandId]);
     const lead = Math.round(leadSec * fs);
     const pcm = new Float32Array(lead + frame.length);
     for (let i = 0; i < frame.length; i++) pcm[lead + i] = -frame[i];
@@ -73,35 +73,36 @@ test('duración de trama compacta es ~1.39 s y round-trip limpio en 3 bandas y 3
   }
 });
 
-test('decodifica correctamente con ruido blanco AWGN hasta -2 dB SNR de banda ancha', () => {
+test('banda silenciosa decodifica señal débil (-30 dB) con ruido blanco AWGN hasta -4 dB SNR', () => {
   const fs = 48000;
   const rand = mulberry32(2026);
 
-  for (const snrDb of [10, 3, 0, -2]) {
+  for (const snrDb of [0, -2, -4]) {
     const pkt = makeTestPacket(snrDb + 10);
-    const frame = synthesizeFrame(encodeFrame(pkt), fs, BANDS.aula, 0.7);
+    const frame = synthesizeFrame(encodeFrame(pkt), fs, BANDS.silenciosa);
+    const atten = 0.03; // simula teléfono distante a varios metros (-30 dB)
     let sigPow = 0;
-    for (let i = 0; i < frame.length; i++) sigPow += frame[i] * frame[i];
+    for (let i = 0; i < frame.length; i++) sigPow += (frame[i] * atten) ** 2;
     sigPow /= frame.length;
 
     const noiseStd = Math.sqrt(sigPow / Math.pow(10, snrDb / 10));
     const lead = Math.round(0.35 * fs);
     const pcm = new Float32Array(lead + frame.length);
     for (let i = 0; i < pcm.length; i++) {
-      const s = i >= lead ? frame[i - lead] : 0;
+      const s = i >= lead ? frame[i - lead] * atten : 0;
       pcm[i] = s + noiseStd * gaussianNoise(rand);
     }
 
-    const got = runThroughDemod(pcm, fs, 'aula');
+    const got = runThroughDemod(pcm, fs, 'silenciosa');
     assert.equal(got.length, 1, `falló a SNR=${snrDb} dB`);
     assert.deepEqual(maskToIds(got[0].pkt.mask), [1, 7, 19, 45, 64]);
   }
 });
 
-test('resiste reverberación fuerte multi-trayecto de aula', () => {
+test('banda silenciosa resiste reverberación fuerte multi-trayecto de aula', () => {
   const fs = 48000;
   const pkt = makeTestPacket(77);
-  const frame = synthesizeFrame(encodeFrame(pkt), fs, BANDS.aula, 0.75);
+  const frame = synthesizeFrame(encodeFrame(pkt), fs, BANDS.silenciosa);
   const lead = Math.round(0.25 * fs);
 
   const echoes = [
@@ -121,33 +122,37 @@ test('resiste reverberación fuerte multi-trayecto de aula', () => {
   const rand = mulberry32(99);
   for (let i = 0; i < pcm.length; i++) pcm[i] += 0.04 * gaussianNoise(rand);
 
-  const got = runThroughDemod(pcm, fs, 'aula');
+  const got = runThroughDemod(pcm, fs, 'silenciosa');
   assert.equal(got.length, 1);
   assert.equal(got[0].pkt.sessionId, pkt.sessionId);
   assert.equal(got[0].pkt.mask, pkt.mask);
 });
 
-test('resiste inclinación espectral (-12 dB) entre tonos bajos y altos de la banda', () => {
+test('banda ultrasónica resiste caída pronunciada de hardware (-18 dB) y voz fuerte en 440 Hz', () => {
   const fs = 48000;
   const pkt = makeTestPacket(5);
-  const clean = synthesizeFrame(encodeFrame(pkt), fs, BANDS.discreta, 0.8);
+  const clean = synthesizeFrame(encodeFrame(pkt), fs, BANDS.ultra);
 
   const lead = Math.round(0.2 * fs);
   const raw = new Float32Array(lead + clean.length);
   raw.set(clean, lead);
   const rand = mulberry32(55);
-  for (let i = 0; i < raw.length; i++) raw[i] += 0.03 * gaussianNoise(rand);
+  for (let i = 0; i < raw.length; i++) {
+    raw[i] += 0.3 * Math.sin((2 * Math.PI * 440 * i) / fs) + 0.02 * gaussianNoise(rand);
+  }
 
+  // Filtro paso-bajo de 3 polos simulando caída fuerte de parlante/micrófono en 17–18.5 kHz
   const tilted = new Float32Array(raw.length);
-  let y1 = 0, y2 = 0;
-  const alpha = 0.28;
+  let y1 = 0, y2 = 0, y3 = 0;
+  const alpha = 0.25;
   for (let i = 0; i < raw.length; i++) {
     y1 += alpha * (raw[i] - y1);
     y2 += alpha * (y1 - y2);
-    tilted[i] = y2;
+    y3 += alpha * (y2 - y3);
+    tilted[i] = y3;
   }
 
-  const got = runThroughDemod(tilted, fs, 'discreta');
+  const got = runThroughDemod(tilted, fs, 'ultra');
   assert.equal(got.length, 1);
   assert.equal(got[0].pkt.sessionId, pkt.sessionId);
 });
@@ -155,19 +160,19 @@ test('resiste inclinación espectral (-12 dB) entre tonos bajos y altos de la ba
 test('recupera ráfaga impulsiva de ruido de 80 ms en mitad de la trama gracias a Reed-Solomon', () => {
   const fs = 48000;
   const pkt = makeTestPacket(12);
-  const frame = synthesizeFrame(encodeFrame(pkt), fs, BANDS.aula, 0.8);
+  const frame = synthesizeFrame(encodeFrame(pkt), fs, BANDS.silenciosa);
   const lead = Math.round(0.2 * fs);
   const pcm = new Float32Array(lead + frame.length);
   pcm.set(frame, lead);
 
   const rand = mulberry32(71);
-  const burstStart = lead + Math.round(0.55 * fs);
+  const burstStart = lead + Math.round(0.6 * fs);
   const burstEnd = burstStart + Math.round(0.08 * fs);
   for (let i = burstStart; i < burstEnd; i++) {
     pcm[i] = 1.5 * gaussianNoise(rand);
   }
 
-  const got = runThroughDemod(pcm, fs, 'aula');
+  const got = runThroughDemod(pcm, fs, 'silenciosa');
   assert.equal(got.length, 1);
   assert.equal(got[0].pkt.sessionId, pkt.sessionId);
   assert.equal(got[0].pkt.mask, pkt.mask);
@@ -184,6 +189,6 @@ test('cero falsos positivos ante ruido blanco y golpes impulsivos durante 5 segu
     for (let k = 0; k < 200; k++) pcm[idx + k] += 0.9 * Math.exp(-k / 40);
   }
 
-  const got = runThroughDemod(pcm, fs, 'aula');
+  const got = runThroughDemod(pcm, fs, 'silenciosa');
   assert.equal(got.length, 0);
 });

@@ -58,6 +58,15 @@
           <input id="key" maxlength="40" placeholder="clase1">
         </label>
 
+        <label>
+          Banda acústica <span>(todos deben usar la misma)</span>
+          <select id="band">
+            <option value="silenciosa">Silenciosa · Casi imperceptible (15.4–17.0 kHz)</option>
+            <option value="ultra">Ultrasónica · Inaudible (17.0–18.5 kHz)</option>
+            <option value="suave">Audible suave · Respaldo (1.4–3.0 kHz)</option>
+          </select>
+        </label>
+
         <div id="participantFields" class="fields-participant">
           <label>
             Tu nombre <span>(local)</span>
@@ -159,24 +168,23 @@
       </details>
 
       <details class="panel settings">
-        <summary>Banda, alcance y diagnóstico <span>＋</span></summary>
+        <summary>Alcance, volumen y diagnóstico <span>＋</span></summary>
         <div class="settings-body">
           <label>
-            Banda acústica <span>(todos deben usar la misma)</span>
-            <select id="band">
-              <option value="aula">Aula · Largo alcance (3.4–5.4 kHz)</option>
-              <option value="discreta">Discreta · Casi inaudible (13.2–15.2 kHz)</option>
-              <option value="ultra">Ultrasónica · Experimental (16.4–18.4 kHz)</option>
+            Intensidad de emisión
+            <select id="txLevel">
+              <option value="1">Máxima (recomendada en silenciosa y ultrasónica)</option>
+              <option value="0.7">Media (equilibrada)</option>
+              <option value="0.45">Muy suave (corta distancia)</option>
             </select>
           </label>
           <label>
-            Sensibilidad detector de preámbulo: <b id="ratioLabel">5.5</b>
-            <input id="ratio" type="range" min="4.0" max="9.0" step="0.5" value="5.5">
+            Sensibilidad detector de preámbulo: <b id="ratioLabel">5.0</b>
+            <input id="ratio" type="range" min="4.0" max="9.0" step="0.5" value="5.0">
           </label>
           <p class="help">
-            La banda <b>Aula</b> logra el máximo alcance (3–8+ m por salto) en prácticamente cualquier celular.
-            La banda <b>Discreta</b> reduce la audibilidad y se apoya en el rebote entre celulares cercanos.
-            Evita auriculares Bluetooth durante la toma.
+            <b>Silenciosa (15.4–17.0 kHz)</b> reduce drásticamente el sonido audible usando preámbulo suavizado sin chasquidos y mantiene la propagación en cadena con Reed-Solomon.
+            Si deseas silencio total, prueba <b>Ultrasónica (17.0–18.5 kHz)</b> (depende del micrófono/parlante de cada teléfono). Evita auriculares Bluetooth durante la toma.
           </p>
           <div class="actions">
             <button id="probe" type="button" class="secondary" disabled>Emitir prueba de alcance</button>

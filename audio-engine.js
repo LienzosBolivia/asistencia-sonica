@@ -12,8 +12,9 @@ export { BANDS, FRAME_SEC };
 
 export class AudioEngine {
   constructor() {
-    this.bandId = 'aula';
-    this.chirpRatio = 5.5;
+    this.bandId = 'silenciosa';
+    this.chirpRatio = 5.0;
+    this.txScale = 1.0;
     this.running = false;
     this.tx = false;
     this.sampleRate = 48000;
@@ -117,12 +118,12 @@ export class AudioEngine {
   }
 
   _checkBandSupport() {
-    const band = BANDS[this.bandId] || BANDS.aula;
+    const band = BANDS[this.bandId] || BANDS.silenciosa;
     const nyquist = this.sampleRate / 2;
     if (nyquist < band.chirpHi + 200) {
       this.bandWarning =
         `Frecuencia de muestreo ${this.sampleRate} Hz insuficiente para "${band.label}" ` +
-        `(posible Bluetooth activo). Cambia a banda "Aula" o desconecta auriculares Bluetooth.`;
+        `(posible Bluetooth activo). Cambia a banda "Audible suave" o desconecta auriculares Bluetooth.`;
     } else {
       this.bandWarning = '';
     }
@@ -140,8 +141,13 @@ export class AudioEngine {
   }
 
   setChirpRatio(r) {
-    this.chirpRatio = Number(r) || 5.5;
+    this.chirpRatio = Number(r) || 5.0;
     this.demod?.setChirpRatio(this.chirpRatio);
+  }
+
+  setTxScale(scale) {
+    const v = Number(scale);
+    this.txScale = Number.isFinite(v) ? Math.max(0.25, Math.min(1.05, v)) : 1.0;
   }
 
   isChannelBusy() {
@@ -208,14 +214,16 @@ export class AudioEngine {
   }
 
   async sendFrame(symbols) {
-    const band = BANDS[this.bandId] || BANDS.aula;
-    const samples = synthesizeFrame(symbols, this.sampleRate, band, 0.88);
+    const band = BANDS[this.bandId] || BANDS.silenciosa;
+    const amp = Math.min(0.95, (band.defaultAmp ?? 0.88) * this.txScale);
+    const samples = synthesizeFrame(symbols, this.sampleRate, band, amp);
     await this._playSamples(samples);
   }
 
   async playProbe() {
-    const band = BANDS[this.bandId] || BANDS.aula;
-    const samples = synthesizeProbe(this.sampleRate, band, 0.88);
+    const band = BANDS[this.bandId] || BANDS.silenciosa;
+    const amp = Math.min(0.95, (band.defaultAmp ?? 0.88) * this.txScale);
+    const samples = synthesizeProbe(this.sampleRate, band, amp);
     await this._playSamples(samples);
   }
 

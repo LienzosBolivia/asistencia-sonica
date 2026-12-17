@@ -10,8 +10,9 @@ const defaultCfg = {
   id: 1,
   name: '',
   key: 'clase1',
-  band: 'aula',
-  ratio: 5.5,
+  band: 'silenciosa',
+  ratio: 5.0,
+  txLevel: 1.0,
   url: '',
   autoRe: false,
 };
@@ -19,7 +20,15 @@ const defaultCfg = {
 function readCfg() {
   try {
     const saved = JSON.parse(localStorage.getItem(CFG_KEY) || 'null');
-    if (saved) return Object.assign({}, defaultCfg, saved);
+    if (saved) {
+      const merged = Object.assign({}, defaultCfg, saved);
+      // Migrar automáticamente teléfonos que tenían la banda audible anterior
+      if (merged.band === 'aula' || merged.band === 'discreta' || !BANDS[merged.band]) {
+        merged.band = 'silenciosa';
+      }
+      if (merged.ratio === 5.5) merged.ratio = 5.0;
+      return merged;
+    }
     // Migrar ajustes de versiones anteriores si existen
     const oldRoot = JSON.parse(localStorage.getItem('cfg') || '{}');
     const oldPilot = JSON.parse(localStorage.getItem('onda-profile') || '{}');
@@ -108,6 +117,7 @@ function renderMeter(m) {
 function applyConfigToRuntime() {
   engine.setBand(S.band);
   engine.setChirpRatio(S.ratio);
+  engine.setTxScale(S.txLevel);
   proto.configure({ role: S.role, id: S.id, key: S.key });
   $('bandWarning').textContent = engine.bandWarning || '';
 }
@@ -117,7 +127,8 @@ function syncFormFromState() {
   $('name').value = S.name;
   $('myId').value = S.id;
   $('url').value = S.url;
-  $('band').value = BANDS[S.band] ? S.band : 'aula';
+  $('band').value = BANDS[S.band] ? S.band : 'silenciosa';
+  $('txLevel').value = String(S.txLevel ?? 1);
   $('ratio').value = S.ratio;
   $('ratioLabel').textContent = Number(S.ratio).toFixed(1);
   $('autoRe').checked = !!S.autoRe;
@@ -345,6 +356,13 @@ $('band').onchange = () => {
   render();
 };
 
+$('txLevel').onchange = () => {
+  S.txLevel = Number($('txLevel').value) || 1.0;
+  saveCfg();
+  applyConfigToRuntime();
+  addLog(`Intensidad ajustada a ${Math.round(S.txLevel * 100)}%`);
+};
+
 $('ratio').oninput = () => {
   S.ratio = Number($('ratio').value);
   $('ratioLabel').textContent = S.ratio.toFixed(1);
@@ -443,6 +461,7 @@ $('diagnostic').onclick = () => {
     version: 'onda-unified-2.0',
     userAgent: navigator.userAgent,
     band: S.band,
+    txLevel: S.txLevel,
     sampleRate: engine.sampleRate,
     chirpRatio: S.ratio,
     role: S.role,

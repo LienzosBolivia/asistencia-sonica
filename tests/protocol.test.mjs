@@ -14,7 +14,7 @@ function mulberry32(seed) {
   };
 }
 
-// Simulador discreto de aula acústica con tiempo de aire real (1390 ms), rango limitado,
+// Simulador discreto de aula acústica con tiempo de aire real (1690 ms), rango limitado,
 // detección retardada de canal (CSMA 95 ms) y colisiones reales entre nodos.
 class ClassroomSim {
   constructor({ range, frameMs = FRAME_MS, csmaDetectDelayMs = 95, seed = 42 } = {}) {
@@ -142,7 +142,7 @@ test('2 nodos (ID 1 e ID 64): confirman rápido sin colisiones y la red silencia
     assert.deepEqual(host.proto.ackIds(), [id]);
     assert.equal(s.proto.myStatus(), 'confirmed');
     assert.equal(sim.totalCollisions, 0);
-    assert.ok(doneAt < 14000, `ID ${id} tardó ${doneAt} ms`);
+    assert.ok(doneAt < 16000, `ID ${id} tardó ${doneAt} ms`);
     assert.equal(sim.timers.size, 0);
   }
 });
@@ -155,14 +155,14 @@ test('cadena lineal de 5 nodos (4 saltos): la ola llega al fondo y regresa confi
   );
 
   host.proto.newSession();
-  const doneAt = await sim.runUntilIdle(60000);
+  const doneAt = await sim.runUntilIdle(70000);
 
   assert.deepEqual(host.proto.ackIds(), [1, 2, 3, 4]);
   for (const s of students) {
     assert.equal(s.proto.myStatus(), 'confirmed', `ID ${s.id} no confirmó`);
   }
   assert.equal(sim.totalCollisions, 0);
-  assert.ok(doneAt < 55000, `convergencia lenta: ${doneAt} ms`);
+  assert.ok(doneAt < 60000, `convergencia lenta: ${doneAt} ms`);
   assert.equal(sim.timers.size, 0);
 });
 
@@ -185,13 +185,13 @@ test('aula de 25 alumnos en grilla 5x5 con IDs continuos y dispersos converge y 
     }
 
     host.proto.newSession();
-    const doneAt = await sim.runUntilIdle(145000);
+    const doneAt = await sim.runUntilIdle(170000);
 
     assert.equal(host.proto.ackIds().length, 25, `${label}: solo llegaron ${host.proto.ackIds().length}/25`);
     for (const s of students) {
       assert.equal(s.proto.myStatus(), 'confirmed', `${label}: alumno ${s.id} sin confirmación`);
     }
-    assert.ok(doneAt < 145000, `${label}: tardó ${doneAt} ms`);
+    assert.ok(doneAt < 170000, `${label}: tardó ${doneAt} ms`);
     assert.equal(sim.timers.size, 0, `${label}: quedaron ${sim.timers.size} timers activos`);
   }
 });

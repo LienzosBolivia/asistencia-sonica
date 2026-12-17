@@ -2,40 +2,46 @@
 // correlación analítica Overlap-Save, Goertzel con ventana Hann y borrados RS.
 import { FRAME_SYMBOLS, decodeSymbols } from './codec.js';
 
-export const CHIRP_SEC = 0.16;
+export const CHIRP_SEC = 0.22;
 export const GUARD_SEC = 0.03;
-export const SYM_SEC = 0.030;
-export const TONE_SEC = 0.026;
-export const INT_OFFSET_SEC = 0.003;
-export const INT_SEC = 0.024;
-export const DF = 62.5;
+export const SYM_SEC = 0.036;
+export const TONE_SEC = 0.034;
+export const INT_OFFSET_SEC = 0.004;
+export const INT_SEC = 0.028;
+export const DF = 50;
 export const NUM_TONES = 32; // 16 pares + 16 impares
-export const FRAME_SEC = CHIRP_SEC + GUARD_SEC + FRAME_SYMBOLS * SYM_SEC; // 1.39 s
+export const FRAME_SEC = CHIRP_SEC + GUARD_SEC + FRAME_SYMBOLS * SYM_SEC; // 1.69 s
 
 export const BANDS = {
-  aula: {
-    id: 'aula',
-    label: 'Aula · Largo alcance (3.4–5.4 kHz)',
-    base: 3400,
+  silenciosa: {
+    id: 'silenciosa',
+    label: 'Silenciosa · Casi imperceptible (15.4–17.0 kHz)',
+    base: 15400,
     df: DF,
-    chirpLo: 3300,
-    chirpHi: 5450,
-  },
-  discreta: {
-    id: 'discreta',
-    label: 'Discreta · Casi inaudible (13.2–15.2 kHz)',
-    base: 13200,
-    df: DF,
-    chirpLo: 13100,
-    chirpHi: 15250,
+    chirpLo: 15300,
+    chirpHi: 17050,
+    preEmphasis: true,
+    defaultAmp: 0.90,
   },
   ultra: {
     id: 'ultra',
-    label: 'Ultrasónica · Experimental (16.4–18.4 kHz)',
-    base: 16400,
+    label: 'Ultrasónica · Inaudible (17.0–18.5 kHz)',
+    base: 17000,
     df: DF,
-    chirpLo: 16300,
-    chirpHi: 18450,
+    chirpLo: 16900,
+    chirpHi: 18650,
+    preEmphasis: true,
+    defaultAmp: 0.92,
+  },
+  suave: {
+    id: 'suave',
+    label: 'Audible suave · Respaldo (1.4–3.0 kHz)',
+    base: 1400,
+    df: DF,
+    chirpLo: 1300,
+    chirpHi: 3050,
+    preEmphasis: false,
+    defaultAmp: 0.42,
   },
 };
 
@@ -98,29 +104,33 @@ export function fft(re, im, inverse = false) {
   }
 }
 
-export function synthesizeChirp(sampleRate, band, amplitude = 0.88) {
+export function synthesizeChirp(sampleRate, band, amplitude) {
+  const amp = amplitude ?? band.defaultAmp ?? 0.88;
   const len = Math.round(CHIRP_SEC * sampleRate);
   const out = new Float32Array(len);
   const dur = len / sampleRate;
-  const fade = Math.max(1, Math.round(0.01 * sampleRate));
+  const fade = Math.max(1, Math.round(0.02 * sampleRate)); // rampa de 20 ms sin chasquidos
   const f0 = band.chirpLo;
   const f1 = band.chirpHi;
   for (let i = 0; i < len; i++) {
     const t = i / sampleRate;
+    const frac = len > 1 ? i / (len - 1) : 0;
     const phase = 2 * Math.PI * (f0 * t + (0.5 * (f1 - f0) * t * t) / dur);
     let env = 1;
     if (i < fade) env = 0.5 * (1 - Math.cos((Math.PI * i) / fade));
     else if (i >= len - fade) env = 0.5 * (1 - Math.cos((Math.PI * (len - 1 - i)) / fade));
-    out[i] = amplitude * env * Math.sin(phase);
+    const pre = band.preEmphasis ? 0.62 + 0.38 * frac : 1;
+    out[i] = amp * pre * env * Math.sin(phase);
   }
   return out;
 }
 
-export function synthesizeFrame(symbols, sampleRate, band, amplitude = 0.88) {
+export function synthesizeFrame(symbols, sampleRate, band, amplitude) {
   if (!symbols || symbols.length !== FRAME_SYMBOLS) {
     throw new Error(`Se esperaban ${FRAME_SYMBOLS} símbolos`);
   }
-  const chirp = synthesizeChirp(sampleRate, band, amplitude);
+  const amp = amplitude ?? band.defaultAmp ?? 0.88;
+  const chirp = synthesizeChirp(sampleRate, band, amp);
   const chirpLen = chirp.length;
   const guardLen = Math.round(GUARD_SEC * sampleRate);
   const totalLen = chirpLen + guardLen + Math.round(FRAME_SYMBOLS * SYM_SEC * sampleRate);
@@ -129,38 +139,42 @@ export function synthesizeFrame(symbols, sampleRate, band, amplitude = 0.88) {
 
   const dataOffset = chirpLen + guardLen;
   const toneLen = Math.round(TONE_SEC * sampleRate);
-  const fade = Math.max(1, Math.round(0.003 * sampleRate));
+  const fade = Math.max(1, Math.round(0.006 * sampleRate)); // rampa de 6 ms anti-"tic"
 
   for (let i = 0; i < FRAME_SYMBOLS; i++) {
     const start = dataOffset + Math.round(i * SYM_SEC * sampleRate);
-    const freq = toneFreq(band, i, symbols[i] & 0x0f);
+    const toneIdx = (symbols[i] & 0x0f) * 2 + (i & 1);
+    const freq = band.base + toneIdx * band.df;
+    const pre = band.preEmphasis ? 0.62 + 0.38 * (toneIdx / (NUM_TONES - 1)) : 1;
     const w = (2 * Math.PI * freq) / sampleRate;
     for (let n = 0; n < toneLen && start + n < totalLen; n++) {
       let env = 1;
       if (n < fade) env = 0.5 * (1 - Math.cos((Math.PI * n) / fade));
       else if (n >= toneLen - fade) env = 0.5 * (1 - Math.cos((Math.PI * (toneLen - 1 - n)) / fade));
-      out[start + n] = amplitude * env * Math.sin(w * n);
+      out[start + n] = amp * pre * env * Math.sin(w * n);
     }
   }
   return out;
 }
 
-export function synthesizeProbe(sampleRate, band, amplitude = 0.88) {
-  const chirp = synthesizeChirp(sampleRate, band, amplitude);
+export function synthesizeProbe(sampleRate, band, amplitude) {
+  const amp = amplitude ?? band.defaultAmp ?? 0.88;
+  const chirp = synthesizeChirp(sampleRate, band, amp);
   const gap = Math.round(0.04 * sampleRate);
   const toneLen = Math.round(0.12 * sampleRate);
   const tones = [0, 10, 21, 31];
   const out = new Float32Array(chirp.length + gap + tones.length * toneLen);
   out.set(chirp, 0);
-  const fade = Math.max(1, Math.round(0.008 * sampleRate));
+  const fade = Math.max(1, Math.round(0.012 * sampleRate));
   let pos = chirp.length + gap;
   for (const t of tones) {
     const w = (2 * Math.PI * (band.base + t * band.df)) / sampleRate;
+    const pre = band.preEmphasis ? 0.62 + 0.38 * (t / (NUM_TONES - 1)) : 1;
     for (let n = 0; n < toneLen; n++) {
       let env = 1;
       if (n < fade) env = 0.5 * (1 - Math.cos((Math.PI * n) / fade));
       else if (n >= toneLen - fade) env = 0.5 * (1 - Math.cos((Math.PI * (toneLen - 1 - n)) / fade));
-      out[pos + n] = amplitude * env * Math.sin(w * n);
+      out[pos + n] = amp * pre * env * Math.sin(w * n);
     }
     pos += toneLen;
   }
@@ -168,21 +182,21 @@ export function synthesizeProbe(sampleRate, band, amplitude = 0.88) {
 }
 
 export class AcousticDemodulator {
-  constructor(sampleRate, bandId = 'aula', opts = {}) {
+  constructor(sampleRate, bandId = 'silenciosa', opts = {}) {
     this.sampleRate = sampleRate;
     this.onFrame = opts.onFrame || (() => {});
     this.onMeter = opts.onMeter || (() => {});
     this.onChirp = opts.onChirp || (() => {});
-    this.chirpRatio = opts.chirpRatio ?? 5.5;
+    this.chirpRatio = opts.chirpRatio ?? 5.0;
     this.setBand(bandId);
   }
 
   setChirpRatio(r) {
-    this.chirpRatio = Math.max(3.5, Math.min(12, Number(r) || 5.5));
+    this.chirpRatio = Math.max(3.5, Math.min(12, Number(r) || 5.0));
   }
 
   setBand(bandId) {
-    this.band = BANDS[bandId] || BANDS.aula;
+    this.band = BANDS[bandId] || BANDS.silenciosa;
     const fs = this.sampleRate;
 
     this.chirpLen = Math.round(CHIRP_SEC * fs);
@@ -199,8 +213,8 @@ export class AcousticDemodulator {
       Math.max(0, Math.floor((this.M - this.chirpLen - this.hop) / 2))
     );
 
-    // Plantilla de chirp normalizada (FFT conjugada)
-    const tmpl = synthesizeChirp(fs, this.band, 1);
+    // Plantilla de chirp normalizada (respuesta uniforme sin pre-énfasis)
+    const tmpl = synthesizeChirp(fs, { ...this.band, preEmphasis: false }, 1);
     let norm2 = 0;
     for (let i = 0; i < tmpl.length; i++) norm2 += tmpl[i] * tmpl[i];
     const scale = 1 / Math.sqrt(norm2 || 1);
@@ -231,8 +245,8 @@ export class AcousticDemodulator {
       this.goertzelCoeff[t] = 2 * Math.cos((2 * Math.PI * f) / fs);
     }
 
-    // Ring buffer de 2.6 s y arrays de trabajo reutilizables
-    this.ringLen = Math.ceil(fs * 2.6);
+    // Ring buffer de 2.9 s y arrays de trabajo reutilizables
+    this.ringLen = Math.ceil(fs * 2.9);
     this.ring = new Float32Array(this.ringLen);
     this.xRe = new Float64Array(this.M);
     this.xIm = new Float64Array(this.M);
@@ -338,7 +352,7 @@ export class AcousticDemodulator {
     const snrDb = 10 * Math.log10((bandPower + 1e-12) / (this.bandNoiseEma + 1e-12));
     this.lastSnrDb = snrDb;
 
-    if (snrDb > 7.5 && bandPower > 1e-11) {
+    if (snrDb > 7.5 && bandPower > 1e-13) {
       this.channelBusyUntil = Math.max(
         this.channelBusyUntil,
         this.totalSamples + Math.round(0.22 * this.sampleRate)
@@ -384,7 +398,7 @@ export class AcousticDemodulator {
     }
 
     const ratio = peakVal / rms;
-    if (peakIdx >= 0 && ratio >= this.chirpRatio && peakVal > 1e-4) {
+    if (peakIdx >= 0 && ratio >= this.chirpRatio && peakVal > 1e-5) {
       // Buscar primer pico directo en [peakIdx - 15 ms, peakIdx] para evitar bloquear en un eco tardío
       const directBack = Math.round(0.015 * this.sampleRate);
       const scanLo = Math.max(1, peakIdx - directBack);
@@ -496,7 +510,7 @@ export class AcousticDemodulator {
       }
 
       // 2. Blanqueamiento espectral por tono (mediana por portadora dentro de la misma trama)
-      const eps = Math.max(1e-12, maxSymPeak * 1e-6);
+      const eps = Math.max(1e-14, maxSymPeak * 1e-6);
       const toneFloor = new Float64Array(NUM_TONES);
       for (let t = 0; t < NUM_TONES; t++) {
         const arr = toneSamples[t].sort((a, b) => a - b);

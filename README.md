@@ -4,17 +4,17 @@ Sistema de toma de asistencia escolar **sin internet** mediante ondas acústicas
 
 ## Cómo funciona
 
-1. **Capa física de largo alcance (`dsp.js`, `audio-worklet.js`, `audio-engine.js`)**
+1. **Capa física de largo alcance y baja audibilidad (`dsp.js`, `audio-worklet.js`, `audio-engine.js`)**
    - Captura PCM continua por `AudioWorkletNode` (con *fallback* a `ScriptProcessorNode`) desactivando `echoCancellation`, `noiseSuppression` y `autoGainControl`.
-   - **Preámbulo Chirp** de 160 ms detectado mediante filtro adaptado analítico (*Overlap-Save* FFT I/Q) con bloqueo al camino directo para resistir reverberación de aula.
-   - **Modulación 16-FSK con alternancia de sub-bandas** (pares/impares a 62.5 Hz) y demodulación **Goertzel con ventana Hann** + blanqueamiento espectral por portadora y reintento multi-offset temporal (`0, ±4, ±8 ms`).
+   - **Preámbulo Chirp** de 220 ms con rampa Hann suave de 20 ms detectado mediante filtro adaptado analítico (*Overlap-Save* FFT I/Q) con bloqueo al camino directo para resistir reverberación de aula.
+   - **Modulación 16-FSK con alternancia de sub-bandas** (pares/impares a 50 Hz, envolventes de 6 ms sin chasquidos y pre-énfasis en agudos) con demodulación **Goertzel con ventana Hann**, blanqueamiento espectral por portadora y reintento multi-offset temporal (`0, ±4, ±8 ms`).
    - **3 bandas seleccionables**:
-     - `aula` (**3.4–5.4 kHz**, predeterminada): máximo alcance real en aulas (3–8+ m por salto) en cualquier celular.
-     - `discreta` (**13.2–15.2 kHz**): menos audible en entornos silenciosos; cubre el aula saltando entre celulares cercanos.
-     - `ultra` (**16.4–18.4 kHz**): experimental según hardware de parlante/micrófono.
+     - `silenciosa` (**15.4–17.0 kHz**, predeterminada): casi imperceptible para la mayoría de personas, sin chasquidos audibles y apoyada en el rebote entre celulares cercanos.
+     - `ultra` (**17.0–18.5 kHz**): completamente inaudible según el hardware de parlante/micrófono de los teléfonos.
+     - `suave` (**1.4–3.0 kHz**): respaldo cálido y de volumen moderado para entornos ruidosos o micrófonos limitados a 16 kHz (ej. Bluetooth).
 
 2. **Códec robusto (`codec.js`)**
-   - Trama compacta de **20 bytes (40 símbolos de 4 bits, 1.39 s en aire)** para hasta **64 alumnos**.
+   - Trama compacta de **20 bytes (40 símbolos de 4 bits, 1.69 s en aire)** para hasta **64 alumnos**.
    - Incluye `sessionId` (16 bits), `keyHash` (aislamiento de aulas cercanas), distancia en saltos `hop` (3 bits), bandera `isAck` (1 bit), máscara de 64 bits (`mask`), **CRC-16/CCITT-FALSE** y **Reed-Solomon `RS(20, 14)`** sobre `GF(256)` con decodificación de errores (hasta 3 bytes) y borrados por confianza (hasta 6 bytes).
 
 3. **Protocolo epidémico cooperativo (`protocol.js`)**
